@@ -48,7 +48,11 @@ if database_url:
         database_url = database_url.replace("@host.docker.internal:", "@localhost:")
         print(f"ℹ️  Running locally - using localhost instead of host.docker.internal")
 
-config.set_main_option("sqlalchemy.url", database_url)
+from app.core.db_url import sync_db_url
+
+# Normalise for psycopg2 (driver name + sslmode); escape % for configparser
+sync_url = sync_db_url(database_url).render_as_string(hide_password=False)
+config.set_main_option("sqlalchemy.url", sync_url.replace("%", "%%"))
 
 # add your model's MetaData object here
 # for 'autogenerate' support
