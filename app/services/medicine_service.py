@@ -6,7 +6,7 @@ from ..core.exceptions import NotFoundError
 
 
 class MedicineService:
-    
+
     @staticmethod
     async def validate_medicine_exists(
         db: AsyncSession,
@@ -20,11 +20,11 @@ class MedicineService:
             )
         )
         medicine = result.scalar_one_or_none()
-        
+
         if not medicine:
             raise NotFoundError(
                 resource="Medicine",
                 resource_id=str(medicine_id)
             )
-        
+
         return medicine

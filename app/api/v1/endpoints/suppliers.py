@@ -31,6 +31,11 @@ async def create_supplier(
     if supplier.drug_license_expiry and supplier.drug_license_expiry < date.today():
         errors.append(ErrorDetail(field="drug_license_expiry", message="Drug license expiry date cannot be in the past"))
 
+    if supplier.gst_number and (await db.execute(select(Supplier.id).where(
+        Supplier.user_id == current_user.id, Supplier.gst_number == supplier.gst_number
+    ))).first():
+        errors.append(ErrorDetail(field="gst_number", message="A supplier with this GSTIN already exists"))
+
     if errors:
         raise ValidationError(message="Validation failed", details=errors)
 
@@ -125,3 +130,38 @@ async def get_supplier_by_id(
         raise ValidationError(
             message=f"Failed to get supplier by id: {str(e)}"
         )                              
+
+
+@router.put("/{id}", response_model=schemas.response.SuccessResponse[schemas.supplier.SupplierResponse])
+async def update_supplier(
+    id: UUID,
+    body: schemas.supplier.SupplierUpdate,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """Edit a supplier, e.g. a renewed drug licence. The opening balance can't be changed here."""
+    db_supplier = (await db.execute(select(Supplier).where(Supplier.id == id, Supplier.user_id == current_user.id))).scalar_one_or_none()
+    if not db_supplier:
+        raise NotFoundError(resource="Supplier", resource_id=str(id))
+    data = body.model_dump(exclude_unset=True)
+    errors = []
+    if data.get("credit_days") is not None and data["credit_days"] < 0:
+        errors.append(ErrorDetail(field="credit_days", message="Credit days cannot be negative"))
+    if "supplier_name" in data and not (data["supplier_name"] or "").strip():
+        errors.append(ErrorDetail(field="supplier_name", message="Supplier name is required"))
+    if data.get("gst_number") and (await db.execute(select(Supplier.id).where(
+        Supplier.user_id == current_user.id, Supplier.gst_number == data["gst_number"], Supplier.id != id
+    ))).first():
+        errors.append(ErrorDetail(field="gst_number", message="Another supplier already has this GSTIN"))
+    if errors:
+        raise ValidationError(message="Validation failed", details=errors)
+    for k, v in data.items():
+        setattr(db_supplier, k, v)
+    await db.commit()
+    await db.refresh(db_supplier)
+    return success_response(
+        data=schemas.supplier.SupplierResponse.model_validate(db_supplier),
+        message="Supplier updated successfully",
+        request=request
+    )

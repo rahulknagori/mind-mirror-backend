@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, Date, Integer, Boolean, Numeric
+from sqlalchemy import Column, String, Date, Integer, Boolean, Numeric, UniqueConstraint
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
@@ -9,6 +9,7 @@ import uuid
 
 class Supplier(Base):
     __tablename__ = "suppliers"
+    __table_args__ = (UniqueConstraint("user_id", "gst_number", name="uq_suppliers_user_gst_number"),)
     
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     user_id = Column(UUID(as_uuid=True), ForeignKey('users.id'), nullable=False, index=True)
@@ -22,7 +23,7 @@ class Supplier(Base):
     city = Column(String(100), nullable=True)
     state = Column(String(100), nullable=True)
 
-    gst_number = Column(String(50), nullable=True, unique=True)
+    gst_number = Column(String(50), nullable=True)
     drug_license_number = Column(String(100), nullable=True)
     drug_license_expiry = Column(Date, nullable=True)
 

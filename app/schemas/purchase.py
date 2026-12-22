@@ -3,7 +3,7 @@ from typing import Optional, List
 from uuid import UUID
 from decimal import Decimal
 from pydantic import BaseModel
-from .purchase_item import PurchaseItemCreate
+from .purchase_item import PurchaseItemCreate, PurchaseItemResponse
 
 
 class PurchaseBase(BaseModel):
@@ -15,6 +15,11 @@ class PurchaseBase(BaseModel):
     discount_percentage: Decimal
     tax_amount: Decimal
     total_amount: Decimal
+    is_interstate: bool = False
+    taxable_amount: Optional[Decimal] = None
+    cgst_amount: Optional[Decimal] = None
+    sgst_amount: Optional[Decimal] = None
+    igst_amount: Optional[Decimal] = None
     payment_method: str
     paid_amount: Decimal
     balance_amount: Decimal
@@ -53,3 +58,8 @@ class PurchaseResponse(PurchaseBase):
 
     class Config:
         from_attributes = True
+
+
+class PurchaseDetailResponse(PurchaseResponse):
+    """One purchase with its lines."""
+    purchase_items: List[PurchaseItemResponse] = []

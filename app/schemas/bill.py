@@ -3,7 +3,7 @@ from typing import Optional, List
 from uuid import UUID
 from decimal import Decimal
 from pydantic import BaseModel
-from .bill_item import BillItemCreate
+from .bill_item import BillItemCreate, BillItemResponse
 
 
 class BillBase(BaseModel):
@@ -18,21 +18,41 @@ class BillBase(BaseModel):
     payment_method: str
     paid_amount: Decimal
     balance_amount: Decimal
+    returned_amount: Decimal = 0
     status: Optional[str] = "completed"
     notes: Optional[str] = None
     docter_name: Optional[str] = None
+    doctor_reg_no: Optional[str] = None
+    patient_name: Optional[str] = None
+    patient_address: Optional[str] = None
+    taxable_amount: Optional[Decimal] = None
+    cgst_amount: Optional[Decimal] = None
+    sgst_amount: Optional[Decimal] = None
+    igst_amount: Optional[Decimal] = None
+    fy: Optional[str] = None
+    serial: Optional[int] = None
+    cancel_reason: Optional[str] = None
+    cancelled_at: Optional[datetime] = None
 
 class BillCreate(BaseModel):
     """Schema for creating a bill. Totals are calculated by backend."""
     customer_id: Optional[UUID] = None
-    bill_number: str
+    # Ignored: the server assigns the number (PREFIX/FY/serial). Kept optional
+    # so older clients that still send it keep working.
+    bill_number: Optional[str] = None
     bill_date: datetime
     payment_method: str
     paid_amount: Decimal
-    balance_amount: Decimal
+    # Ignored: worked out as total_amount - paid_amount.
+    balance_amount: Optional[Decimal] = None
     status: Optional[str] = "completed"
     notes: Optional[str] = None
     docter_name: Optional[str] = None
+    # Needed when a Schedule H or H1 medicine is sold. patient_name falls
+    # back to the customer's name.
+    doctor_reg_no: Optional[str] = None
+    patient_name: Optional[str] = None
+    patient_address: Optional[str] = None
     bill_items: List[BillItemCreate]  # Nested bill items
     # sub_total, discount_amount, discount_percentage, tax_amount, total_amount are calculated by backend
 
@@ -44,6 +64,15 @@ class BillUpdate(BaseModel):
     status: Optional[str] = None
     notes: Optional[str] = None
     docter_name: Optional[str] = None
+    doctor_reg_no: Optional[str] = None
+    patient_name: Optional[str] = None
+    patient_address: Optional[str] = None
+    # Required when status changes to cancelled or refunded.
+    cancel_reason: Optional[str] = None
+
+
+class BillCancel(BaseModel):
+    reason: str
 
 class BillResponse(BillBase):
     id: UUID
@@ -53,3 +82,8 @@ class BillResponse(BillBase):
 
     class Config:
         from_attributes = True
+
+
+class BillDetailResponse(BillResponse):
+    """One bill with its lines. The line ids are needed to record returns."""
+    bill_items: List[BillItemResponse] = []
